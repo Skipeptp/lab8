@@ -41,14 +41,12 @@ class AuthController extends Controller {
         $success = '';
         $userModel = new User($this->db);
 
-
         // Обработка формы регистрации
         if ($_POST && isset($_POST['register'])) {
             $username = trim($_POST['username']);
             $email = trim($_POST['email']);
             $password = $_POST['password'];
             $password_confirm = $_POST['password_confirm'];
-
 
             // Проверка подтверждения пароля
             if ($password !== $password_confirm) {

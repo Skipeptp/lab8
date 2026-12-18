@@ -21,31 +21,25 @@ class ApiController extends Controller {
         $admin = $this->auth->isAdmin();
         $ownId = (int)$this->auth->getCustomerId();
         if ($byId) {
-            $id = filter_var($_GET['customer_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $id = $this->positiveInt($_GET['customer_id']);
             if ($id === false) {
                 return $this->apiError(400, 'ID должен быть положительным целым числом');
             }
             if (!$admin && $id !== $ownId) {
                 return $this->apiError(403, 'Доступ к чужим заказам запрещён');
             }
-            $stmt = $this->db->prepare('SELECT id, name FROM customers WHERE id = ?');
-            $stmt->bind_param('i', $id);
+            $result = $this->db->execute_query('SELECT id, name FROM customers WHERE id = ?', [$id]);
         } else {
             $name = trim($_GET['name']);
             if ($name === '') {
                 return $this->apiError(400, 'Введите имя покупателя');
             }
             $sql = 'SELECT id, name FROM customers WHERE LOWER(name) = LOWER(?)';
-            if ($admin) {
-                $stmt = $this->db->prepare($sql . ' ORDER BY id');
-                $stmt->bind_param('s', $name);
-            } else {
-                $stmt = $this->db->prepare($sql . ' AND id = ?');
-                $stmt->bind_param('si', $name, $ownId);
-            }
+            $result = $admin
+                ? $this->db->execute_query($sql . ' ORDER BY id', [$name])
+                : $this->db->execute_query($sql . ' AND id = ?', [$name, $ownId]);
         }
-        $stmt->execute();
-        $customers = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $customers = $result->fetch_all(MYSQLI_ASSOC);
         if (!$customers) {
             return $this->apiError(404, 'Покупатель не найден');
         }
@@ -70,6 +64,10 @@ class ApiController extends Controller {
         }
         echo json_encode(['success' => true, 'customer' => $customer,
             'count' => count($orders), 'orders' => $orders], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function positiveInt($value) {
+        return filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
     }
 
     private function apiError($status, $message, $extra = []) {
@@ -142,7 +140,7 @@ class ApiController extends Controller {
             return;
         }
         
-        if (isset($_GET['limit']) && !filter_var($_GET['limit'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+        if (isset($_GET['limit']) && !$this->positiveInt($_GET['limit'])) {
             return $this->apiError(400, 'Некорректный limit');
         }
         $searchQuery = trim($_GET['query']);
@@ -188,16 +186,13 @@ class ApiController extends Controller {
         $minPrice = isset($_GET['min_price']) ? (float)$_GET['min_price'] : null;
         $maxPrice = isset($_GET['max_price']) ? (float)$_GET['max_price'] : null;
         $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 20;
-        $page = $_GET['page_num'] ?? 1;
+        $page = (int)($_GET['page_num'] ?? 1);
         $sortBy = isset($_GET['sort_by']) ? $_GET['sort_by'] : 'name';
         $sortOrder = isset($_GET['sort_order']) ? $_GET['sort_order'] : 'asc';
         
-        foreach (['page_num', 'limit'] as $key) {
-            if (isset($_GET[$key]) && !filter_var($_GET[$key], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]])) {
-                return $this->apiError(400, 'Некорректная пагинация');
-            }
+        if (!$this->positiveInt($_GET['page_num'] ?? 1) || !$this->positiveInt($_GET['limit'] ?? 20)) {
+            return $this->apiError(400, 'Некорректная пагинация');
         }
-        $page = (int)$page;
         foreach (['min_price', 'max_price'] as $key) {
             if (isset($_GET[$key]) && (!is_numeric($_GET[$key]) || $_GET[$key] < 0 || !is_finite((float)$_GET[$key]))) {
                 return $this->apiError(400, 'Некорректная цена');
@@ -510,7 +505,7 @@ class ApiController extends Controller {
     public function getProductById() {
         header('Content-Type: application/json; charset=utf-8');
         
-        if (!isset($_GET['id']) || !filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+        if (!isset($_GET['id']) || !$this->positiveInt($_GET['id'])) {
             http_response_code(400);
             echo json_encode([
                 'success' => false,

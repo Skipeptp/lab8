@@ -22,8 +22,7 @@ require_once 'controllers/ApiController.php';
 
 // Инициализация базы данных и аутентификации
 $database = new Database();
-$isApi = ($_GET['page'] ?? '') === 'api';
-if ($isApi) {
+if (($_GET['page'] ?? '') === 'api') {
     header('Content-Type: application/json; charset=utf-8');
     set_exception_handler(function (Throwable $e) {
         error_log($e->getMessage());
@@ -36,12 +35,10 @@ if ($isApi) {
         echo json_encode(['success' => false, 'error' => 'Требуется GET'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    foreach ($_GET as $value) {
-        if (!is_string($value)) {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'error' => 'Некорректный параметр'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
+    if (array_filter($_GET, 'is_array')) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Некорректный параметр'], JSON_UNESCAPED_UNICODE);
+        exit;
     }
 }
 $db = $database->getConnection();
