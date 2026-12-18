@@ -14,11 +14,7 @@ class CustomerController extends Controller {
         
         // Создание покупателя
         if ($_POST && isset($_POST['create'])) {
-            $this->customerModel->name = $_POST['name'];
-            $this->customerModel->email = $_POST['email'];
-            $this->customerModel->phone = $_POST['phone'];
-            
-            if ($this->customerModel->create()) {
+            if ($this->customerModel->create($_POST + ['phone' => '', 'address' => ''])) {
                 $this->setMessage("Покупатель успешно создан!", "success");
                 $this->redirect('customers');
             } else {
@@ -28,12 +24,7 @@ class CustomerController extends Controller {
         
         // Редактирование покупателя
         if ($_POST && isset($_POST['update'])) {
-            $this->customerModel->id = $_POST['id'];
-            $this->customerModel->name = $_POST['name'];
-            $this->customerModel->email = $_POST['email'];
-            $this->customerModel->phone = $_POST['phone'];
-            
-            if ($this->customerModel->update()) {
+            if ($this->customerModel->update((int)$_POST['id'], $_POST + ['phone' => '', 'address' => ''])) {
                 $this->setMessage("Покупатель успешно обновлен!", "success");
                 $this->redirect('customers');
             } else {
@@ -43,8 +34,7 @@ class CustomerController extends Controller {
         
         // Удаление покупателя
         if (isset($_GET['delete_id'])) {
-            $this->customerModel->id = $_GET['delete_id'];
-            if ($this->customerModel->delete()) {
+            if ($this->customerModel->delete((int)$_GET['delete_id'])) {
                 $this->setMessage("Покупатель успешно удален!", "success");
                 $this->redirect('customers');
             } else {

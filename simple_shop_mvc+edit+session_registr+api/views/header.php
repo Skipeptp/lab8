@@ -26,6 +26,7 @@ $username = $_SESSION['username'] ?? null;
             
             <?php if ($isLoggedIn): ?>
             <div class="navbar-nav me-auto">
+                <a class="nav-link" href="search_orders.php">Поиск заказов</a>
                 <?php if ($isAdmin): ?>
                     <a class="nav-link" href="index.php?page=products">📦 Товары</a>
                     <a class="nav-link" href="index.php?page=customers">👥 Покупатели</a>

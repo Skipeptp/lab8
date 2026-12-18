@@ -186,7 +186,7 @@
             constructor() {
                 this.currentPage = 1;
                 this.totalPages = 1;
-                this.apiBaseUrl = 'http://127.0.0.1/simple_shop_mvc+edit+session_registr+api/index.php';
+                this.apiBaseUrl = 'index.php';
                 this.init();
             }
 
@@ -212,7 +212,7 @@
                 const params = this.getSearchParams();
 
                 try {
-                    const apiUrl = `http://127.0.0.1/simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=advanced_search&${params}`;
+                    const apiUrl = `index.php?page=api&action=advanced_search&${params}`;
                    console.log('API Request:', apiUrl);
                 
                     const response = await fetch(apiUrl);
@@ -253,7 +253,7 @@
                 if (sortBy) params += `&sort_by=${sortBy}`;
                 if (sortOrder) params += `&sort_order=${sortOrder}`;
                 if (limit) params += `&limit=${limit}`;
-                if (this.currentPage > 1) params += `&page=${this.currentPage}`;
+                if (this.currentPage > 1) params += `&page_num=${this.currentPage}`;
 
                 return params;
             }
@@ -391,7 +391,7 @@
 
             async loadPopularProducts() {
                 try {
-                    const response = await fetch('http://127.0.0.1/simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=products&limit=8');
+                    const response = await fetch('index.php?page=api&action=products&limit=8');
                     const data = await response.json();
 
                     if (data.success && data.products.length > 0) {
@@ -423,7 +423,7 @@
 
             async viewProduct(productId) {
                 try {
-                    const response = await fetch(`http://127.0.0.1/simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=products&id=${productId}`);
+                    const response = await fetch(`index.php?page=api&action=products&id=${productId}`);
                     const data = await response.json();
 
                     if (data.success) {

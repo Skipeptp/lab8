@@ -1,6 +1,6 @@
 <?php
 // Настройки API
-$api_base_url = 'http://127.0.0.1/simple_shop_mvc+edit+session_registr+api'; 
+$api_base_url = getenv('SHOP_URL') ?: 'http://127.0.0.1/simple_shop_mvc+edit+session_registr+api';
 $search_api_url = $api_base_url . '/index.php?page=api&action=advanced_search';
 $products_api_url = $api_base_url . '/index.php?page=api&action=products';
 
@@ -31,7 +31,7 @@ function searchProducts($query, $minPrice = null, $maxPrice = null, $limit = 20,
     if ($minPrice !== null) $url .= "&min_price=" . floatval($minPrice);
     if ($maxPrice !== null) $url .= "&max_price=" . floatval($maxPrice);
     if ($limit) $url .= "&limit=" . intval($limit);
-    if ($page > 1) $url .= "&page=" . intval($page);
+    if ($page > 1) $url .= "&page_num=" . intval($page);
     if ($sortBy) $url .= "&sort_by=" . urlencode($sortBy);
     if ($sortOrder) $url .= "&sort_order=" . urlencode($sortOrder);
     
@@ -59,8 +59,10 @@ $search_params = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' || isset($_GET['search'])) {
     $search_query = isset($_POST['search_query']) ? trim($_POST['search_query']) : (isset($_GET['q']) ? trim($_GET['q']) : '');
-    $min_price = isset($_POST['min_price']) ? floatval($_POST['min_price']) : (isset($_GET['min_price']) ? floatval($_GET['min_price']) : null);
-    $max_price = isset($_POST['max_price']) ? floatval($_POST['max_price']) : (isset($_GET['max_price']) ? floatval($_GET['max_price']) : null);
+    $min_price = $_POST['min_price'] ?? $_GET['min_price'] ?? null;
+    if ($min_price === '') $min_price = null;
+    $max_price = $_POST['max_price'] ?? $_GET['max_price'] ?? null;
+    if ($max_price === '') $max_price = null;
     $limit = isset($_POST['limit']) ? intval($_POST['limit']) : (isset($_GET['limit']) ? intval($_GET['limit']) : 20);
     $page = isset($_POST['page']) ? intval($_POST['page']) : (isset($_GET['page']) ? intval($_GET['page']) : 1);
     $sort_by = isset($_POST['sort_by']) ? $_POST['sort_by'] : (isset($_GET['sort_by']) ? $_GET['sort_by'] : 'name');
