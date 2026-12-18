@@ -22,6 +22,25 @@ require_once 'controllers/ApiController.php';
 
 // Инициализация базы данных и аутентификации
 $database = new Database();
+if (($_GET['page'] ?? '') === 'api') {
+    header('Content-Type: application/json; charset=utf-8');
+    set_exception_handler(function (Throwable $e) {
+        error_log($e->getMessage());
+        http_response_code(500);
+        echo json_encode(['success' => false, 'error' => 'Ошибка сервера'], JSON_UNESCAPED_UNICODE);
+    });
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        header('Allow: GET');
+        http_response_code(405);
+        echo json_encode(['success' => false, 'error' => 'Требуется GET'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (array_filter($_GET, 'is_array')) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Некорректный параметр'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
 $db = $database->getConnection();
 $auth = new Auth($db);
 
@@ -84,9 +103,11 @@ switch ($page) {
             $controller->index();
         }
         break;
-        case 'api':
+    case 'api':
         $controller = new ApiController($db, $auth);
-        if ($action === 'price') {
+        if ($action === 'orders') {
+            $controller->getCustomerOrders();
+        } elseif ($action === 'price') {
             $controller->getPrice();
         } elseif ($action === 'search') {
             $controller->searchProducts();

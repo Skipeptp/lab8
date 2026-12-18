@@ -15,8 +15,9 @@ class Order {
     }
 
     // Получить заказы с учетом прав доступа
-    public function read($auth) {
-        if ($auth->isAdmin()) {
+    public function read($auth, $customer_id = null) {
+        $allOrders = $auth->isAdmin() && $customer_id === null;
+        if ($allOrders) {
             // Админ видит все заказы
             $query = "SELECT o.*, c.name as customer_name, p.name as product_name, p.price as product_price
                       FROM " . $this->table_name . " o
@@ -25,16 +26,18 @@ class Order {
                       ORDER BY o.order_date DESC";
         } else {
             // Пользователь видит только свои заказы
-            $customer_id = $auth->getCustomerId();
+            if (!$auth->isAdmin()) {
+                $customer_id = $auth->getCustomerId();
+            }
             $query = "SELECT o.*, c.name as customer_name, p.name as product_name, p.price as product_price
                       FROM " . $this->table_name . " o
                       LEFT JOIN customers c ON o.customer_id = c.id
                       LEFT JOIN products p ON o.product_id = p.id
                       WHERE o.customer_id = ?
-                      ORDER BY o.order_date DESC";
+                      ORDER BY o.order_date DESC, o.id DESC";
         }
         
-        if ($auth->isAdmin()) {
+        if ($allOrders) {
             $result = $this->conn->query($query);
         } else {
             $stmt = $this->conn->prepare($query);
@@ -161,7 +164,11 @@ class Order {
         return $result->fetch_assoc();
     }
 
-    public function getCustomers() {
+    public function getCustomers($auth) {
+        if (!$auth->isAdmin()) {
+            $id = (int)$auth->getCustomerId();
+            return $this->conn->query("SELECT id, name FROM customers WHERE id = $id");
+        }
         $query = "SELECT id, name FROM customers ORDER BY name";
         $result = $this->conn->query($query);
         return $result;

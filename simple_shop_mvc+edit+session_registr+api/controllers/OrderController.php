@@ -53,7 +53,7 @@ class OrderController extends Controller {
         }
         
         $orders = $this->orderModel->read($this->auth);
-        $customers = $this->orderModel->getCustomers();
+        $customers = $this->orderModel->getCustomers($this->auth);
         $products = $this->orderModel->getProducts();
         
         $this->view('orders/index', [
@@ -75,7 +75,7 @@ class OrderController extends Controller {
             $this->redirect('orders');
         }
         
-        $customers = $this->orderModel->getCustomers();
+        $customers = $this->orderModel->getCustomers($this->auth);
         $products = $this->orderModel->getProducts();
         
         $this->view('orders/edit', [
@@ -92,13 +92,7 @@ class OrderController extends Controller {
             $this->redirect('orders');
         }
         
-        // Для пользователя показываем только его заказы
-        $orders = $this->orderModel->read($this->auth);
-        
-        $this->view('orders/my', [
-            'orders' => $orders,
-            'message' => $this->getMessage()
-        ]);
+        $this->index();
     }
 }
 ?>

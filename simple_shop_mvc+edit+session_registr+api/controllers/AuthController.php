@@ -40,7 +40,6 @@ class AuthController extends Controller {
         $error = '';
         $success = '';
         $userModel = new User($this->db);
-        $customers = $userModel->getAvailableCustomers();
 
         // Обработка формы регистрации
         if ($_POST && isset($_POST['register'])) {
@@ -48,14 +47,13 @@ class AuthController extends Controller {
             $email = trim($_POST['email']);
             $password = $_POST['password'];
             $password_confirm = $_POST['password_confirm'];
-            $customer_id = !empty($_POST['customer_id']) ? intval($_POST['customer_id']) : null;
 
             // Проверка подтверждения пароля
             if ($password !== $password_confirm) {
                 $error = "Пароли не совпадают!";
             } else {
                 // Регистрация пользователя
-                $result = $userModel->register($username, $email, $password, $customer_id);
+                $result = $userModel->register($username, $email, $password);
 
                 if ($result === true) {
                     $success = "Регистрация успешна! Теперь вы можете войти в систему.";
@@ -82,7 +80,7 @@ class AuthController extends Controller {
             }
         }
 
-        $this->showRegisterPage($error, $success, $customers);
+        $this->showRegisterPage($error, $success);
     }
     
     public function logout() {
@@ -152,20 +150,6 @@ class AuthController extends Controller {
                             <p>Нет аккаунта? <a href="index.php?page=register">Зарегистрироваться</a></p>
                         </div>
 
-                        <div class="mt-4">
-                            <h6>Тестовые пользователи:</h6>
-                            <div class="card">
-                                <div class="card-body">
-                                    <p class="mb-1"><strong>Администратор:</strong></p>
-                                    <p class="mb-1">Логин: <code>admin</code></p>
-                                    <p class="mb-3">Пароль: <code>password</code></p>
-                                    
-                                    <p class="mb-1"><strong>Пользователь (Иван):</strong></p>
-                                    <p class="mb-1">Логин: <code>user1</code></p>
-                                    <p class="mb-0">Пароль: <code>password</code></p>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -175,7 +159,7 @@ class AuthController extends Controller {
         exit;
     }
 
-    private function showRegisterPage($error = '', $success = '', $customers = null) {
+    private function showRegisterPage($error = '', $success = '') {
     ?>
     <!DOCTYPE html>
     <html lang="ru">
@@ -229,23 +213,6 @@ class AuthController extends Controller {
                                    value="<?php echo $_POST['email'] ?? ''; ?>">
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label">Привязать к существующему покупателю (необязательно)</label>
-                            <select name="customer_id" class="form-control">
-                                <option value="">-- Создать нового покупателя --</option>
-                                <?php while ($customer = $customers->fetch_assoc()): ?>
-                                    <option value="<?php echo $customer['id']; ?>" 
-                                        <?php echo (isset($_POST['customer_id']) && $_POST['customer_id'] == $customer['id']) ? 'selected' : ''; ?>>
-                                        <?php echo htmlspecialchars($customer['name']); ?> (<?php echo htmlspecialchars($customer['email']); ?>)
-                                    </option>
-                                <?php endwhile; ?>
-                            </select>
-                            <div class="form-text">
-                                Если вы уже являетесь покупателем, выберите себя из списка. 
-                                Иначе будет создан новый профиль покупателя.
-                            </div>
-                        </div>
-                        
                         <div class="mb-3">
                             <label class="form-label">Пароль *</label>
                             <input type="password" name="password" class="form-control" required

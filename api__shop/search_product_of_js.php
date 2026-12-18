@@ -212,7 +212,7 @@
                 const params = this.getSearchParams();
 
                 try {
-                    const response = await fetch(`http://127.0.0.1/simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=advanced_search&${params}`);
+                    const response = await fetch(`../simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=advanced_search&${params}`);
                     const data = await response.json();
 
                     if (!response.ok) {
@@ -247,7 +247,7 @@
                 if (sortBy) params += `&sort_by=${sortBy}`;
                 if (sortOrder) params += `&sort_order=${sortOrder}`;
                 if (limit) params += `&limit=${limit}`;
-                if (this.currentPage > 1) params += `&page=${this.currentPage}`;
+                if (this.currentPage > 1) params += `&page_num=${this.currentPage}`;
 
                 return params;
             }
@@ -385,7 +385,7 @@
 
             async loadPopularProducts() {
                 try {
-                    const response = await fetch('http://127.0.0.1/simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=products&limit=8');
+                    const response = await fetch('../simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=products&limit=8');
                     const data = await response.json();
 
                     if (data.success && data.products.length > 0) {
@@ -417,7 +417,7 @@
 
             async viewProduct(productId) {
                 try {
-                    const response = await fetch(`http://127.0.0.1/simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=products&id=${productId}`);
+                    const response = await fetch(`../simple_shop_mvc+edit+session_registr+api/index.php?page=api&action=products&id=${productId}`);
                     const data = await response.json();
 
                     if (data.success) {
