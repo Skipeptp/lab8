@@ -1,12 +1,5 @@
 <?php include 'views/header.php'; ?>
 
-<?php if ($message): ?>
-    <div class="alert alert-info alert-dismissible fade show">
-        <?php echo $message; ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-<?php endif; ?>
-
 <div class="row">
     <div class="col-md-4">
         <div class="card">

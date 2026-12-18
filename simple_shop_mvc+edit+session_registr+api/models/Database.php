@@ -19,6 +19,9 @@ class Database {
             $this->conn->set_charset("utf8");
             
         } catch (Exception $exception) {
+            if (($_GET['page'] ?? '') === 'api') {
+                throw $exception;
+            }
             echo "Connection error: " . $exception->getMessage();
         }
         

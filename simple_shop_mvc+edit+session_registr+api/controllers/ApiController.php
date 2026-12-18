@@ -7,13 +7,83 @@ class ApiController extends Controller {
         $this->productModel = new Product($this->db);
     }
     
+    public function getCustomerOrders() {
+        header('Cache-Control: no-store');
+        if (!$this->auth->isLoggedIn()) {
+            return $this->apiError(401, 'Войдите в магазин');
+        }
+
+        $byId = isset($_GET['customer_id']);
+        if ($byId === isset($_GET['name'])) {
+            return $this->apiError(400, 'Укажите один параметр: customer_id или name');
+        }
+
+        $admin = $this->auth->isAdmin();
+        $ownId = (int)$this->auth->getCustomerId();
+        if ($byId) {
+            $id = filter_var($_GET['customer_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($id === false) {
+                return $this->apiError(400, 'ID должен быть положительным целым числом');
+            }
+            if (!$admin && $id !== $ownId) {
+                return $this->apiError(403, 'Доступ к чужим заказам запрещён');
+            }
+            $stmt = $this->db->prepare('SELECT id, name FROM customers WHERE id = ?');
+            $stmt->bind_param('i', $id);
+        } else {
+            $name = trim($_GET['name']);
+            if ($name === '') {
+                return $this->apiError(400, 'Введите имя покупателя');
+            }
+            $sql = 'SELECT id, name FROM customers WHERE LOWER(name) = LOWER(?)';
+            if ($admin) {
+                $stmt = $this->db->prepare($sql . ' ORDER BY id');
+                $stmt->bind_param('s', $name);
+            } else {
+                $stmt = $this->db->prepare($sql . ' AND id = ?');
+                $stmt->bind_param('si', $name, $ownId);
+            }
+        }
+        $stmt->execute();
+        $customers = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        if (!$customers) {
+            return $this->apiError(404, 'Покупатель не найден');
+        }
+        if (count($customers) > 1) {
+            return $this->apiError(409, 'Найдено несколько покупателей. Укажите ID', [
+                'customer_ids' => array_column($customers, 'id')
+            ]);
+        }
+
+        $customer = $customers[0];
+        $result = (new Order($this->db))->read($this->auth, $customer['id']);
+        $orders = [];
+        while ($row = $result->fetch_assoc()) {
+            $orders[] = [
+                'id' => $row['id'],
+                'product_id' => $row['product_id'],
+                'product_name' => $row['product_name'],
+                'quantity' => $row['quantity'],
+                'total' => (float)$row['total'],
+                'order_date' => $row['order_date']
+            ];
+        }
+        echo json_encode(['success' => true, 'customer' => $customer,
+            'count' => count($orders), 'orders' => $orders], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function apiError($status, $message, $extra = []) {
+        http_response_code($status);
+        echo json_encode(['success' => false, 'error' => $message] + $extra, JSON_UNESCAPED_UNICODE);
+    }
+
     /**
      * API для получения цены товара по названию (точное совпадение)
      */
     public function getPrice() {
         header('Content-Type: application/json; charset=utf-8');
         
-        if (!isset($_GET['name']) || empty(trim($_GET['name']))) {
+        if (!isset($_GET['name']) || trim($_GET['name']) === '') {
             http_response_code(400);
             echo json_encode([
                 'success' => false,
@@ -63,7 +133,7 @@ class ApiController extends Controller {
     public function searchProducts() {
         header('Content-Type: application/json; charset=utf-8');
         
-        if (!isset($_GET['query']) || empty(trim($_GET['query']))) {
+        if (!isset($_GET['query']) || trim($_GET['query']) === '') {
             http_response_code(400);
             echo json_encode([
                 'success' => false,
@@ -72,6 +142,9 @@ class ApiController extends Controller {
             return;
         }
         
+        if (isset($_GET['limit']) && !filter_var($_GET['limit'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+            return $this->apiError(400, 'Некорректный limit');
+        }
         $searchQuery = trim($_GET['query']);
         $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 10;
         
@@ -115,11 +188,27 @@ class ApiController extends Controller {
         $minPrice = isset($_GET['min_price']) ? (float)$_GET['min_price'] : null;
         $maxPrice = isset($_GET['max_price']) ? (float)$_GET['max_price'] : null;
         $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 20;
-        $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+        $page = $_GET['page_num'] ?? 1;
         $sortBy = isset($_GET['sort_by']) ? $_GET['sort_by'] : 'name';
         $sortOrder = isset($_GET['sort_order']) ? $_GET['sort_order'] : 'asc';
         
-        if (empty($searchQuery)) {
+        foreach (['page_num', 'limit'] as $key) {
+            if (isset($_GET[$key]) && !filter_var($_GET[$key], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]])) {
+                return $this->apiError(400, 'Некорректная пагинация');
+            }
+        }
+        $page = (int)$page;
+        foreach (['min_price', 'max_price'] as $key) {
+            if (isset($_GET[$key]) && (!is_numeric($_GET[$key]) || $_GET[$key] < 0 || !is_finite((float)$_GET[$key]))) {
+                return $this->apiError(400, 'Некорректная цена');
+            }
+        }
+        if (($maxPrice !== null && $minPrice > $maxPrice) ||
+            !in_array($sortBy, ['name', 'price', 'created_at'], true) ||
+            !in_array(strtolower($sortOrder), ['asc', 'desc'], true)) {
+            return $this->apiError(400, 'Проверьте диапазон цен и сортировку');
+        }
+        if ($searchQuery === '') {
             http_response_code(400);
             echo json_encode([
                 'success' => false,
@@ -204,8 +293,6 @@ class ApiController extends Controller {
     /**
      * Расширенный поиск товаров
      */
-    
-    /
     private function advancedProductSearch($query, $minPrice = null, $maxPrice = null, $limit = 20, $page = 1, $sortBy = 'name', $sortOrder = 'asc') {
         $searchQuery = "%" . $query . "%";
         
@@ -217,12 +304,12 @@ class ApiController extends Controller {
         $params = [$searchQuery, $searchQuery];
         
         // Добавляем условия по цене
-        if ($minPrice !== null && $minPrice > 0) {
+        if ($minPrice !== null) {
             $sql .= " AND price >= ?";
             $params[] = $minPrice;
         }
         
-        if ($maxPrice !== null && $maxPrice > 0) {
+        if ($maxPrice !== null) {
             $sql .= " AND price <= ?";
             $params[] = $maxPrice;
         }
@@ -232,7 +319,7 @@ class ApiController extends Controller {
         $sortField = $allowedSort[$sortBy] ?? 'name';
         $sortDir = strtoupper($sortOrder) === 'DESC' ? 'DESC' : 'ASC';
         
-        $sql .= " ORDER BY $sortField $sortDir";
+        $sql .= " ORDER BY $sortField $sortDir, id";
         
         // Получаем все товары (без пагинации для простоты)
         $stmt = $this->db->prepare($sql);
@@ -241,7 +328,7 @@ class ApiController extends Controller {
         }
         
         // Динамическое связывание параметров
-        $types = str_repeat('s', 2) . str_repeat('d', ($minPrice ? 1 : 0) + ($maxPrice ? 1 : 0));
+        $types = str_repeat('s', 2) . str_repeat('d', count($params) - 2);
         $stmt->bind_param($types, ...$params);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -423,7 +510,7 @@ class ApiController extends Controller {
     public function getProductById() {
         header('Content-Type: application/json; charset=utf-8');
         
-        if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
+        if (!isset($_GET['id']) || !filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
             http_response_code(400);
             echo json_encode([
                 'success' => false,
