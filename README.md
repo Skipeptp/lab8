@@ -1,6 +1,38 @@
 # Лабораторная работа 7. API заказов
 
-## Запуск магазина
+## Запуск через Docker
+
+Установите Docker Desktop с Compose или Docker Engine с Compose v2. На Windows запустите Docker Desktop в режиме Linux-контейнеров. В терминале из папки с `compose.yaml` выполните
+
+```bash
+docker compose up -d --build --wait
+docker compose ps
+```
+
+Откройте [магазин](http://127.0.0.1:8080/). Контейнер `web` запускает Apache и PHP 8.4, а `db` — MariaDB 11.8. При первом запуске MariaDB импортирует `schema.sql`. База изначально пустая. В [API товаров](http://127.0.0.1:8080/index.php?page=api&action=products) ожидается `{"success":true,"products":[],"count":0}`.
+
+### Первый заказ
+
+1. [Зарегистрируйтесь](http://127.0.0.1:8080/index.php?page=register) с логином `demo` и своим паролем.
+2. Назначьте этому аккаунту роль администратора в локальной базе. Выполните команду ниже и введите пароль БД `shop_local` или значение `SHOP_DB_PASSWORD`, если задали его до первого запуска.
+
+```bash
+docker compose exec db mariadb -u shop -p "my_shop+edit+session" -e "UPDATE users SET role='admin' WHERE username='demo';"
+```
+
+3. [Войдите](http://127.0.0.1:8080/index.php?page=login) как `demo`. Если уже вошли, выйдите и войдите снова. Добавьте товар в «Товарах», затем создайте заказ в разделе «Все заказы».
+4. Откройте «Покупатели» и скопируйте ID или полное имя. Проверьте оба варианта на странице [Поиск заказов](http://127.0.0.1:8080/search_orders.php). Запрос и JSON видны в DevTools → Network.
+
+В Docker также доступны [поиск товаров](http://127.0.0.1:8080/search_product.php) и внешние примеры на [JavaScript](http://127.0.0.1:8080/api__shop/search_product_of_js.php) и [PHP](http://127.0.0.1:8080/api__shop/search_product_of_php.php).
+
+### Остановка и диагностика
+
+- `docker compose down` останавливает магазин и сохраняет данные. Для повторного запуска используйте `docker compose up -d --build --wait`. Эта же команда пересобирает образ после правок PHP.
+- `docker compose logs --tail=80 web db` показывает последние сообщения обоих сервисов.
+- Если порт занят, замените `8080` в `compose.yaml` на свободный порт и используйте его в адресах браузера.
+- **Только для полного сброса** выполните `docker compose down -v`. Команда удалит том с пользователями, товарами и заказами. При следующем запуске схема импортируется заново.
+
+## Запуск без Docker
 
 1. Нужны PHP 8.2+ с mysqli, mysqlnd и mbstring, а также MySQL или MariaDB. Импортируйте `schema.sql` через phpMyAdmin или командой `mysql -u root -p < schema.sql`. Скрипт создаёт пустую базу и недостающие таблицы. Существующую схему он не меняет.
 2. Проверьте подключение в `simple_shop_mvc+edit+session_registr+api/config/database.php`. Для учебной конфигурации по умолчанию используется локальная БД `my_shop+edit+session`. Не публикуйте свой пароль.
@@ -44,4 +76,4 @@
 
 Страница `search_product.php` использует тот же `index.php?page=api`. Доступны `action=products` (весь список или один товар с `id`), `price&name=...` (точное название), `search&query=...` (часть названия или описания, по умолчанию 10 результатов), `advanced_search&q=...` (по умолчанию 20 результатов). Для расширенного поиска доступны `min_price`, `max_price`, `limit`, `sort_by=name|price|created_at`, `sort_order=asc|desc`. Номер страницы передаётся как `page_num` от 1, поскольку `page=api` выбирает контроллер.
 
-Для внешних примеров оставьте первый сервер запущенным. Во втором терминале из корня проекта запустите `SHOP_URL=http://127.0.0.1:8080 php -S 127.0.0.1:8082` (Bash). В PowerShell сначала задайте `$env:SHOP_URL='http://127.0.0.1:8080'`, затем выполните `php -S 127.0.0.1:8082`. Примеры [JS](http://127.0.0.1:8082/api__shop/search_product_of_js.php) и [PHP](http://127.0.0.1:8082/api__shop/search_product_of_php.php) находятся вне каталога магазина. Для PHP нужен allow_url_fopen. Два процесса исключают ожидание сервером собственного запроса.
+При запуске без Docker для внешних примеров оставьте первый сервер запущенным. Во втором терминале из корня проекта запустите `SHOP_URL=http://127.0.0.1:8080 php -S 127.0.0.1:8082` (Bash). В PowerShell сначала задайте `$env:SHOP_URL='http://127.0.0.1:8080'`, затем выполните `php -S 127.0.0.1:8082`. Примеры [JS](http://127.0.0.1:8082/api__shop/search_product_of_js.php) и [PHP](http://127.0.0.1:8082/api__shop/search_product_of_php.php) находятся вне каталога магазина. Для PHP нужен allow_url_fopen. Два процесса исключают ожидание сервером собственного запроса.

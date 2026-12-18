@@ -1,0 +1,35 @@
+name: lab8-shop
+
+services:
+  db:
+    image: mariadb:11.8
+    volumes:
+      - shop_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    environment:
+      MARIADB_DATABASE: my_shop+edit+session
+      MARIADB_USER: shop
+      MARIADB_PASSWORD: ${SHOP_DB_PASSWORD:-shop_local}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    healthcheck:
+      test: [ "CMD", "healthcheck.sh", "--connect", "--innodb_initialized" ]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: shop
+      DB_PASS: ${SHOP_DB_PASSWORD:-shop_local}
+      SHOP_URL: http://127.0.0.1
+    ports:
+      - '127.0.0.1:8080:80'
+
+volumes:
+  shop_data:
